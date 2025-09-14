@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>notifications - warden</title>
+<link href="https://fonts.cdnfonts.com/css/heffaklump" rel="stylesheet">
+<style>
+body { font-family: arial, sans-serif; background:#f0f0f0; margin:0; padding:0; text-align:center; }
+.menu { display:flex; justify-content:space-between; align-items:center; background:#1e90ff; color:white; padding:10px 20px; position:sticky; top:0; z-index:1000; }
+.logo { font-family:'heffaklump', sans-serif; font-size:28px; }
+.logo a { color:white; text-decoration:none; }
+.alpha-label { font-size:12px; color:#ffd700; margin-left:5px; }
+nav a { color:white; text-decoration:none; margin-left:20px; font-size:18px; padding:5px 10px; border-radius:5px; transition:background 0.3s; }
+nav a:hover { background-color: rgba(255,255,255,0.3); }
+/* notifications box */
+.notifications-box { margin:30px auto; width:400px; background:white; border:3px solid #1e90ff; border-radius:10px; padding:20px; box-shadow:0 4px 8px rgba(0,0,0,0.1); text-align:left; }
+.notification { border-bottom:1px solid #ccc; padding:10px 0; display:flex; justify-content:space-between; align-items:center; }
+.notification a { color:#1e90ff; text-decoration:none; }
+.notification a:hover { text-decoration:underline; }
+button.accept-btn { padding:2px 6px; font-size:14px; border:1px solid #1e90ff; border-radius:5px; cursor:pointer; background:white; }
+button.accept-btn:hover { background:#1e90ff; color:white; }
+</style>
+</head>
+<body>
+
+<header class="menu">
+  <div class="logo"><a href="homepage.html">warden</a><span class="alpha-label">alpha</span></div>
+  <nav>
+    <a href="games.html">games</a>
+    <a href="about.html">about</a>
+    <a href="contact.html">contact</a>
+    <a href="notifications.html">notifications</a>
+  </nav>
+</header>
+
+<div class="notifications-box">
+  <h2>notifications</h2>
+  <ul id="notif-list"></ul>
+</div>
+
+<script>
+// get logged-in user
+let currentProfile = JSON.parse(localStorage.getItem('wardenProfile'));
+if(!currentProfile){ alert('not logged in'); window.location.href='homepage.html'; }
+
+const notifList = document.getElementById('notif-list');
+notifList.innerHTML = '';
+
+// helper to save current profile
+function saveCurrentProfile(){ localStorage.setItem('wardenProfile', JSON.stringify(currentProfile)); }
+
+// render notifications
+function renderNotifications(){
+  notifList.innerHTML = '';
+  (currentProfile.notifications || []).forEach((n, index)=>{
+    const li = document.createElement('li');
+    li.className = 'notification';
+    
+    if(n.type==='friend'){
+      li.innerHTML = `<span>${n.from.toLowerCase()} sent you a friend request</span>`;
+      const acceptBtn = document.createElement('button');
+      acceptBtn.className = 'accept-btn';
+      acceptBtn.textContent = 'accept';
+      acceptBtn.addEventListener('click', ()=>{
+        // add sender to friends
+        currentProfile.friends = currentProfile.friends || [];
+        if(!currentProfile.friends.includes(n.from)){
+          currentProfile.friends.push(n.from);
+        }
+
+        // add current user to sender's friends
+        let senderProfile = JSON.parse(localStorage.getItem('wardenProfileData_' + n.from));
+        senderProfile.friends = senderProfile.friends || [];
+        if(!senderProfile.friends.includes(currentProfile.username)){
+          senderProfile.friends.push(currentProfile.username);
+        }
+        localStorage.setItem('wardenProfileData_' + n.from, JSON.stringify(senderProfile));
+
+        // remove this friend request notification
+        currentProfile.notifications.splice(index,1);
+        saveCurrentProfile();
+        renderNotifications();
+      });
+      li.appendChild(acceptBtn);
+    } else if(n.type==='mail'){
+      li.innerHTML = `<span>${n.from.toLowerCase()} sent you a mail</span> - <a href="mail.html?to=${encodeURIComponent(n.from)}">reply</a>`;
+    }
+
+    notifList.appendChild(li);
+  });
+
+  if(notifList.innerHTML===''){ notifList.innerHTML='<li>no notifications</li>'; }
+}
+
+renderNotifications();
+</script>
+
+</body>
+</html>

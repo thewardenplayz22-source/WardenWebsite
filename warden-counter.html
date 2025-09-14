@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>warden counter - Warden</title>
+<link href="https://fonts.cdnfonts.com/css/heffaklump" rel="stylesheet">
+<style>
+body { font-family: arial, sans-serif; background:#f0f0f0; margin:0; padding:0; text-align:center; }
+
+/* Top menu */
+.menu {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:#800080;
+  color:white;
+  padding:10px 20px;
+  position:sticky;
+  top:0;
+  z-index:1000;
+}
+.logo { font-family:'Heffaklump', sans-serif; font-size:28px; }
+.logo a { color:white; text-decoration:none; }
+.alpha-label { font-size:12px; color:#ffd700; margin-left:5px; }
+
+/* Profile box */
+.profile-box {
+  margin:20px auto;
+  width:400px;
+  background:white;
+  border:3px solid #800080;
+  border-radius:10px;
+  padding:20px;
+  box-shadow:0 4px 8px rgba(0,0,0,0.1);
+}
+
+.trophies { margin-top:10px; font-size:14px; color:#333; }
+
+/* Game container */
+.game-container {
+  margin:30px auto;
+  width:500px;
+  height:400px;
+  background:white;
+  border:3px solid #800080;
+  border-radius:10px;
+  position:relative;
+  overflow:hidden;
+}
+
+/* Star shape */
+.star {
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  clip-path: polygon(
+    50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%
+  );
+}
+
+/* Input & button */
+.guess-container {
+  margin-top:20px;
+}
+input[type="number"] { width:100px; padding:5px; font-size:16px; border:2px solid #800080; border-radius:5px; }
+button { padding:5px 10px; font-size:16px; border:2px solid #800080; border-radius:5px; background:white; cursor:pointer; }
+button:hover { background:#800080; color:white; }
+.feedback { margin-top:10px; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<header class="menu">
+  <div class="logo">
+    <a href="homepage.html" onclick="window.location.href='homepage.html'; return false;">warden</a>
+    <span class="alpha-label">alpha</span>
+  </div>
+</header>
+
+<div class="profile-box" id="profile-box">
+  <div id="profile-form">
+    <h3>Create/Login Profile</h3>
+    <input type="text" id="username" placeholder="Username"><br>
+    <input type="password" id="password" placeholder="Password"><br>
+    <button id="create-login-btn">Create / Login</button>
+    <p>Note: To create a new profile, log out first.</p>
+  </div>
+  <div id="profile-info" style="display:none;">
+    <p>Welcome, <span id="current-user"></span>!</p>
+    <p>Total Warden Points: <span id="wp-total">0</span></p>
+    <p class="trophies">Trophies: <span id="trophies-list">None</span></p>
+    <button id="logout-btn">Log Out</button>
+  </div>
+</div>
+
+<div class="game-container" id="game-container"></div>
+
+<div class="guess-container">
+  <label for="blue-count">How many blue stars? </label>
+  <input type="number" id="blue-count">
+  <button id="submit-btn">Submit</button>
+  <div class="feedback" id="feedback"></div>
+</div>
+
+<script>
+// -------- Profile System --------
+function hashPassword(str){let hash=0;for(let i=0;i<str.length;i++){hash=((hash<<5)-hash)+str.charCodeAt(i);hash|=0;}return hash;}
+let profile = JSON.parse(localStorage.getItem('wardenProfile')) || null;
+const profileForm = document.getElementById('profile-form');
+const profileInfo = document.getElementById('profile-info');
+const currentUserSpan = document.getElementById('current-user');
+const wpTotalSpan = document.getElementById('wp-total');
+const trophiesList = document.getElementById('trophies-list');
+const usernameInput = document.getElementById('username');
+const passwordInput = document.getElementById('password');
+const createLoginBtn = document.getElementById('create-login-btn');
+const logoutBtn = document.getElementById('logout-btn');
+
+function loadProfile(){
+  if(profile){
+    profileForm.style.display='none';
+    profileInfo.style.display='block';
+    currentUserSpan.textContent=profile.username;
+    wpTotalSpan.textContent=profile.wp;
+    trophiesList.textContent=profile.trophies.length ? profile.trophies.join(', ') : 'None';
+  } else {
+    profileForm.style.display='block';
+    profileInfo.style.display='none';
+  }
+}
+
+createLoginBtn.addEventListener('click', ()=>{
+  const username=usernameInput.value.trim();
+  const password=passwordInput.value;
+  if(!username||!password){ alert('Enter both username and password'); return; }
+  const hash=hashPassword(password).toString();
+  let storedProfile = JSON.parse(localStorage.getItem('wardenProfileData_'+username));
+  if(storedProfile){
+    if(storedProfile.passwordHash!==hash){ alert('Incorrect password'); return; }
+    profile=storedProfile;
+  } else {
+    profile={username:username,passwordHash:hash,wp:0,trophies:[]};
+    localStorage.setItem('wardenProfileData_'+username,JSON.stringify(profile));
+  }
+  localStorage.setItem('wardenProfile',JSON.stringify(profile));
+  loadProfile();
+});
+
+logoutBtn.addEventListener('click', ()=>{
+  profile=null;
+  localStorage.removeItem('wardenProfile');
+  loadProfile();
+});
+
+loadProfile();
+
+// -------- Warden Counter Game --------
+const gameContainer = document.getElementById('game-container');
+const submitBtn = document.getElementById('submit-btn');
+const feedback = document.getElementById('feedback');
+
+const totalStars = 50;
+const colors = ['#1E90FF','#FF0000','#FFFF00','#00FF00','#FFA500','#FF69B4','#00FFFF'];
+let blueStarCount = 0;
+
+function createStars(){
+  blueStarCount = 0;
+  gameContainer.innerHTML = '';
+  for(let i=0;i<totalStars;i++){
+    const star = document.createElement('div');
+    star.classList.add('star');
+    let color = colors[Math.floor(Math.random()*colors.length)];
+    if(color === '#1E90FF') blueStarCount++;
+    star.style.backgroundColor = color;
+    star.style.top = Math.random()*(gameContainer.clientHeight-20)+'px';
+    star.style.left = Math.random()*(gameContainer.clientWidth-20)+'px';
+    gameContainer.appendChild(star);
+    moveStar(star);
+  }
+}
+
+function moveStar(star){
+  const speed = Math.random()*2+1;
+  let dx = (Math.random()<0.5? -1:1)*speed;
+  let dy = (Math.random()<0.5? -1:1)*speed;
+  function animate(){
+    let top = parseFloat(star.style.top);
+    let left = parseFloat(star.style.left);
+    top += dy;
+    left += dx;
+    if(top < 0 || top > gameContainer.clientHeight-20) dy*=-1;
+    if(left < 0 || left > gameContainer.clientWidth-20) dx*=-1;
+    star.style.top = top+'px';
+    star.style.left = left+'px';
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+createStars();
+
+submitBtn.addEventListener('click', ()=>{
+  const guess = parseInt(document.getElementById('blue-count').value);
+  if(isNaN(guess)){ feedback.textContent = 'Enter a number!'; return; }
+  if(guess === blueStarCount){
+    feedback.textContent = `Correct! You earned 15 WP.`;
+    if(profile){
+      profile.wp += 15;
+      localStorage.setItem('wardenProfile',''+JSON.stringify(profile));
+      localStorage.setItem('wardenProfileData_'+profile.username,JSON.stringify(profile));
+      wpTotalSpan.textContent = profile.wp;
+    }
+    createStars();
+  } else {
+    feedback.textContent = `Incorrect. Try again!`;
+  }
+});
+</script>
+
+</body>
+</html>

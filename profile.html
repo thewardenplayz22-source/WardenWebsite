@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mail - warden</title>
+<link href="https://fonts.cdnfonts.com/css/heffaklump" rel="stylesheet">
+<style>
+body { font-family: arial, sans-serif; background:#f0f0f0; text-align:center; margin:0; padding:0; }
+.menu { display:flex; justify-content:space-between; align-items:center; background:#1e90ff; color:white; padding:10px 20px; position:sticky; top:0; z-index:1000; }
+.logo { font-family:'heffaklump', sans-serif; font-size:28px; }
+.logo a { color:white; text-decoration:none; }
+.alpha-label { font-size:12px; color:#ffd700; margin-left:5px; }
+nav a { color:white; text-decoration:none; margin-left:20px; font-size:18px; padding:5px 10px; border-radius:5px; transition:background 0.3s; }
+nav a:hover { background-color: rgba(255,255,255,0.3); }
+textarea { width:80%; height:100px; margin:10px 0; border:2px solid #1e90ff; border-radius:5px; padding:5px; font-size:16px; }
+button { padding:5px 10px; font-size:16px; border:2px solid #1e90ff; border-radius:5px; cursor:pointer; background:white; }
+button:hover { background:#1e90ff; color:white; }
+</style>
+</head>
+<body>
+
+<header class="menu">
+  <div class="logo"><a href="homepage.html">warden</a><span class="alpha-label">alpha</span></div>
+  <nav>
+    <a href="games.html">games</a>
+    <a href="about.html">about</a>
+    <a href="contact.html">contact</a>
+    <a href="notifications.html">notifications</a>
+  </nav>
+</header>
+
+<h2>send mail</h2>
+<p id="to-user"></p>
+<textarea id="mail-content" placeholder="write your message here"></textarea><br>
+<button id="send-btn">send</button>
+
+<script>
+// get logged-in user
+let currentProfile = JSON.parse(localStorage.getItem('wardenProfile'));
+if(!currentProfile){ alert('not logged in'); window.location.href='homepage.html'; }
+
+// get recipient from query string
+function getQueryParam(param){ const urlParams = new URLSearchParams(window.location.search); return urlParams.get(param); }
+const toUser = getQueryParam('to');
+if(!toUser){ alert('no recipient specified'); window.location.href='notifications.html'; }
+
+document.getElementById('to-user').textContent = 'to: ' + toUser.toLowerCase();
+
+// send message
+document.getElementById('send-btn').addEventListener('click', ()=>{
+  const message = document.getElementById('mail-content').value.trim();
+  if(!message){ alert('enter a message'); return; }
+
+  // get recipient profile
+  let recipientProfile = JSON.parse(localStorage.getItem('wardenProfileData_' + toUser));
+  if(!recipientProfile){ alert('recipient not found'); return; }
+
+  // add mail notification
+  recipientProfile.notifications = recipientProfile.notifications || [];
+  recipientProfile.notifications.push({ type:'mail', from:currentProfile.username, content:message });
+  localStorage.setItem('wardenProfileData_' + toUser, JSON.stringify(recipientProfile));
+
+  alert('mail sent');
+  window.location.href='notifications.html';
+});
+</script>
+
+</body>
+</html>

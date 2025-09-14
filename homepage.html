@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>warden - homepage</title>
+<link href="https://fonts.cdnfonts.com/css/heffaklump" rel="stylesheet">
+<style>
+body { font-family: arial, sans-serif; background:#f0f0f0; margin:0; padding:0; text-align:center; }
+.menu { display:flex; justify-content:space-between; align-items:center; background:#1e90ff; color:white; padding:10px 20px; position:sticky; top:0; z-index:1000; }
+.logo { font-family:'heffaklump', sans-serif; font-size:28px; }
+.logo a { color:white; text-decoration:none; }
+.alpha-label { font-size:12px; color:#ffd700; margin-left:5px; }
+nav a { color:white; text-decoration:none; margin-left:20px; font-size:18px; padding:5px 10px; border-radius:5px; transition:background 0.3s; }
+nav a:hover { background-color: rgba(255,255,255,0.3); }
+.search-container { display:flex; align-items:center; gap:5px; }
+input.search-input { padding:5px; font-size:16px; border:2px solid #1e90ff; border-radius:5px; }
+/* boxes */
+.profile-box, .welcome-box { margin:30px auto; width:400px; background:white; border:3px solid #1e90ff; border-radius:10px; padding:20px; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
+input[type="text"], input[type="password"] { width:80%; padding:5px; font-size:16px; margin:5px 0; border:2px solid #1e90ff; border-radius:5px; }
+button { padding:5px 10px; font-size:16px; margin:5px; border:2px solid #1e90ff; border-radius:5px; background:white; cursor:pointer; }
+button:hover { background:#1e90ff; color:white; }
+.trophies { margin-top:10px; font-size:14px; color:#333; }
+.mini-boxes { display:flex; justify-content:space-around; margin-top:20px; gap:10px; }
+.mini-box { flex:1; background:#f0f0f0; border:2px solid #1e90ff; border-radius:10px; padding:10px; text-align:center; }
+</style>
+</head>
+<body>
+
+<header class="menu">
+  <div class="logo"><a href="homepage.html">warden</a><span class="alpha-label">alpha</span></div>
+  <nav>
+    <a href="games.html">games</a>
+    <a href="about.html">about</a>
+    <a href="contact.html">contact</a>
+    <a href="notifications.html">notifications</a>
+  </nav>
+  <div class="search-container">
+    <input type="text" id="search-user" class="search-input" placeholder="search user">
+    <button id="search-btn">search</button>
+  </div>
+</header>
+
+<div class="profile-box" id="profile-box">
+  <div id="profile-form">
+    <h3>create/login profile</h3>
+    <input type="text" id="username" placeholder="username"><br>
+    <input type="password" id="password" placeholder="password"><br>
+    <button id="create-login-btn">create / login</button>
+    <p>note: to create a new profile, log out first.</p>
+  </div>
+
+  <div id="profile-info" style="display:none;">
+    <p>welcome, <span id="current-user"></span>!</p>
+    <p>total warden points: <span id="wp-total">0</span></p>
+    <p>trophies: <span id="trophies-list">none</span></p>
+    <p>friends: <span id="friend-count">0</span></p>
+    <button id="logout-btn">log out</button>
+
+    <div class="mini-boxes">
+      <div class="mini-box">
+        <h4>mail</h4>
+        <p>placeholder</p>
+      </div>
+      <div class="mini-box">
+        <h4>friend request</h4>
+        <button id="send-friend-btn">send friend request</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="welcome-box">
+  <h2>welcome to warden!</h2>
+  <p>play games, earn warden points, collect trophies, and customize your avatar (beta).</p>
+</div>
+
+<script>
+// -------- Helper Functions --------
+function hashPassword(str){let hash=0;for(let i=0;i<str.length;i++){hash=((hash<<5)-hash)+str.charCodeAt(i);hash|=0;}return hash;}
+function saveCurrentProfile(){ localStorage.setItem('wardenProfile', JSON.stringify(profile)); }
+function getCleanUsername(name){ return name.trim().toLowerCase(); }
+
+// -------- Profile System --------
+let profile = JSON.parse(localStorage.getItem('wardenProfile')) || null;
+
+const profileForm = document.getElementById('profile-form');
+const profileInfo = document.getElementById('profile-info');
+const currentUserSpan = document.getElementById('current-user');
+const wpTotalSpan = document.getElementById('wp-total');
+const trophiesList = document.getElementById('trophies-list');
+const friendCountSpan = document.getElementById('friend-count');
+const usernameInput = document.getElementById('username');
+const passwordInput = document.getElementById('password');
+const createLoginBtn = document.getElementById('create-login-btn');
+const logoutBtn = document.getElementById('logout-btn');
+const sendFriendBtn = document.getElementById('send-friend-btn');
+
+function loadProfile(){
+  if(profile){
+    profileForm.style.display='none';
+    profileInfo.style.display='block';
+    currentUserSpan.textContent = profile.username.toLowerCase();
+    wpTotalSpan.textContent = profile.wp;
+    trophiesList.textContent = profile.trophies.length ? profile.trophies.join(', ').toLowerCase() : 'none';
+    friendCountSpan.textContent = profile.friends ? profile.friends.length : 0;
+  } else {
+    profileForm.style.display='block';
+    profileInfo.style.display='none';
+  }
+}
+
+createLoginBtn.addEventListener('click', ()=>{
+  const username = getCleanUsername(usernameInput.value);
+  const password = passwordInput.value;
+  if(!username || !password){ alert('enter both username and password'); return; }
+
+  const hash = hashPassword(password).toString();
+  let storedProfile = JSON.parse(localStorage.getItem('wardenProfileData_' + username));
+
+  if(storedProfile){
+    if(storedProfile.passwordHash !== hash){ alert('incorrect password'); return; }
+    profile = storedProfile;
+  } else {
+    profile = {username: username, passwordHash: hash, wp:0, trophies:[], friends:[], notifications:[]};
+    localStorage.setItem('wardenProfileData_' + username, JSON.stringify(profile));
+  }
+
+  saveCurrentProfile();
+  loadProfile();
+});
+
+logoutBtn.addEventListener('click', ()=>{
+  profile=null;
+  localStorage.removeItem('wardenProfile');
+  loadProfile();
+});
+
+// -------- Friend Request --------
+sendFriendBtn.addEventListener('click', ()=>{
+  const friendUsername = getCleanUsername(prompt('enter username to send friend request:'));
+  if(!friendUsername){ return; }
+  if(friendUsername === profile.username){ alert('cannot send request to yourself'); return; }
+
+  let recipientProfile = JSON.parse(localStorage.getItem('wardenProfileData_' + friendUsername));
+  if(!recipientProfile){ alert('user not found'); return; }
+
+  recipientProfile.notifications = recipientProfile.notifications || [];
+  recipientProfile.notifications.push({ type:'friend', from: profile.username });
+  localStorage.setItem('wardenProfileData_' + friendUsername, JSON.stringify(recipientProfile));
+  alert('friend request sent to ' + friendUsername);
+});
+
+// -------- Search --------
+const searchInput = document.getElementById('search-user');
+const searchBtn = document.getElementById('search-btn');
+
+searchBtn.addEventListener('click', ()=>{
+  const username = getCleanUsername(searchInput.value);
+  if(!username){ alert('enter a username'); return; }
+
+  const userData = localStorage.getItem('wardenProfileData_' + username);
+  if(!userData){ alert('user not found'); return; }
+
+  window.location.href = 'profile.html?user=' + encodeURIComponent(username);
+});
+
+searchInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ searchBtn.click(); } });
+
+loadProfile();
+</script>
+
+</body>
+</html>
